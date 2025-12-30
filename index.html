@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>筋トレ インターバルタイマー（5秒×5セット）</title>
+  <style>
+    :root { color-scheme: dark; }
+    body{
+      margin:0; min-height:100vh; display:grid; place-items:center;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background:#0b1020; color:#e8ecff;
+    }
+    .card{
+      width:min(560px, 92vw);
+      background:#141b33; border:1px solid #27305a; border-radius:18px;
+      padding:18px 18px 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,.35);
+    }
+    .top{display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;}
+    .title{font-weight:900; font-size:18px;}
+    .hint{opacity:.75; font-size:12px; line-height:1.5;}
+    .phase{margin-top:14px; text-align:center; font-size:14px; opacity:.9;}
+    .phase b{font-size:16px;}
+    .big{font-size:72px; font-weight:900; letter-spacing:1px; text-align:center; margin:10px 0 6px;}
+    .sub{display:flex; justify-content:center; gap:14px; flex-wrap:wrap; opacity:.9;}
+    .pill{
+      border:1px solid #3a457b; border-radius:999px; padding:6px 10px; background:#0f1530;
+      font-size:13px;
+    }
+    .row{display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:center; margin-top:14px;}
+    button{
+      border:0; border-radius:14px; padding:12px 16px; font-weight:800; cursor:pointer;
+      user-select:none;
+    }
+    button:disabled{opacity:.55; cursor:not-allowed;}
+    .start{background:#3b82f6; color:white;}
+    .pause{background:#f59e0b; color:#1b1300;}
+    .reset{background:#ef4444; color:white;}
+    .ghost{background:transparent; color:#e8ecff; border:1px solid #3a457b;}
+    hr{border:0;border-top:1px solid #27305a; margin:18px 0;}
+    .grid{display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:12px;}
+    .field{background:#0f1530; border:1px solid #3a457b; border-radius:14px; padding:10px;}
+    label{display:block; font-size:12px; opacity:.85; margin-bottom:6px;}
+    input, select{
+      width:100%; box-sizing:border-box; padding:10px 12px; border-radius:12px;
+      border:1px solid #3a457b; background:#0b1020; color:#e8ecff; font-weight:700;
+    }
+    .footer{margin-top:10px; display:flex; gap:10px; justify-content:space-between; flex-wrap:wrap; align-items:center;}
+    .done{color:#34d399; font-weight:900;}
+    .muted{opacity:.75;}
+    .kbd{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+         border:1px solid #3a457b; border-bottom-width:2px; border-radius:8px; padding:2px 6px; font-size:12px; opacity:.9;}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <div>
+        <div class="title">筋トレ インターバルタイマー</div>
+        <div class="hint">「作業（work）」と「休憩（rest）」を交互に回します。既定は <b>work 5秒 / rest 5秒 / 5セット</b>。</div>
+      </div>
+      <button class="ghost" id="audioBtn" title="iPhoneなどで音を鳴らすために最初に押すのがおすすめ">🔈 音ON</button>
+    </div>
+
+    <div class="phase">フェーズ：<b id="phaseName">Work</b></div>
+    <div class="big" id="time">5</div>
+
+    <div class="sub">
+      <span class="pill">セット <b id="setNow">1</b> / <b id="setTotal">5</b></span>
+      <span class="pill">次：<span id="nextLabel">Rest</span></span>
+      <span class="pill" id="status"></span>
+    </div>
+
+    <div class="row">
+      <button class="start" id="startBtn">Start</button>
+      <button class="pause" id="pauseBtn" disabled>Pause</button>
+      <button class="reset" id="resetBtn">Reset</button>
+    </div>
+
+    <hr>
+
+    <div class="grid">
+      <div class="field">
+        <label>Work（秒）</label>
+        <input type="number" id="workSec" min="1" step="1" value="5">
+      </div>
+      <div class="field">
+        <label>Rest（秒）</label>
+        <input type="number" id="restSec" min="1" step="1" value="5">
+      </div>
+      <div class="field">
+        <label>セット数</label>
+        <input type="number" id="sets" min="1" step="1" value="5">
+      </div>
+      <div class="field">
+        <label>カウント表示</label>
+        <select id="displayMode">
+          <option value="int" selected>1秒単位（見やすい）</option>
+          <option value="tenth">0.1秒単位</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>音の強さ</label>
+        <select id="soundMode">
+          <option value="normal" selected>ふつう</option>
+          <option value="quiet">小さめ</option>
+          <option value="off">OFF</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>完了時</label>
+        <select id="finishMode">
+          <option value="endwork" selected>最後のWorkで終了</option>
+          <option value="endrest">最後のRestまで</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="hint muted">ショートカット：<span class="kbd">Space</span> Start/Pause、<span class="kbd">R</span> Reset</div>
+      <div class="hint" id="saveHint"></div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // ---------- DOM ----------
+  const phaseName = document.getElementById('phaseName');
+  const timeEl = document.getElementById('time');
+  const setNowEl = document.getElementById('setNow');
+  const setTotalEl = document.getElementById('setTotal');
+  const nextLabelEl = document.getElementById('nextLabel');
+  const statusEl = document.getElementById('status');
+
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const audioBtn = document.getElementById('audioBtn');
+
+  const workSecEl = document.getElementById('workSec');
+  const restSecEl = document.getElementById('restSec');
+  const setsEl = document.getElementById('sets');
+  const displayModeEl = document.getElementById('displayMode');
+  const soundModeEl = document.getElementById('soundMode');
+  const finishModeEl = document.getElementById('finishMode');
+
+  const saveHint = document.getElementById('saveHint');
+
+  // ---------- Settings ----------
+  let WORK = 5;
+  let REST = 5;
+  let TOTAL = 5;
+  let displayMode = 'int';     // 'int' or 'tenth'
+  let soundMode = 'normal';    // 'normal' | 'quiet' | 'off'
+  let finishMode = 'endwork';  // 'endwork' | 'endrest'
+
+  // ---------- State ----------
+  let running = false;
+  let phase = 'work'; // 'work' | 'rest'
+  let setNow = 1;
+  let remaining = WORK;
+  let rafId = null;
+  let lastTs = null;
+
+  // ---------- Audio ----------
+  let audioCtx = null;
+  function ensureAudio(){
+    if (soundMode === 'off') return false;
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return true;
+  }
+  function beep(freq=880, ms=110){
+    if (soundMode === 'off') return;
+    if (!audioCtx) return;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    g.gain.value = (soundMode === 'quiet') ? 0.035 : 0.08;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start();
+    setTimeout(() => o.stop(), ms);
+  }
+  function doubleBeep(){
+    beep(660, 120);
+    setTimeout(() => beep(660, 120), 170);
+  }
+
+  audioBtn.addEventListener('click', () => {
+    if (ensureAudio()) beep(740, 90);
+  });
+
+  // ---------- Helpers ----------
+  function clampInt(x, min=1){ x = parseInt(x, 10); return isFinite(x) ? Math.max(min, x) : min; }
+
+  function applySettings(){
+    WORK = clampInt(workSecEl.value, 1);
+    REST = clampInt(restSecEl.value, 1);
+    TOTAL = clampInt(setsEl.value, 1);
+    displayMode = displayModeEl.value;
+    soundMode = soundModeEl.value;
+    finishMode = finishModeEl.value;
+
+    setTotalEl.textContent = TOTAL;
+  }
+
+  function formatTime(sec){
+    if (displayMode === 'tenth') return sec.toFixed(1);
+    return String(Math.max(0, Math.ceil(sec)));
+  }
+
+  function updateUI(){
+    phaseName.textContent = (phase === 'work') ? 'Work' : 'Rest';
+    timeEl.textContent = formatTime(remaining);
+    setNowEl.textContent = setNow;
+    setTotalEl.textContent = TOTAL;
+
+    const next = (phase === 'work') ? 'Rest' : 'Work';
+    nextLabelEl.textContent = next;
+
+    if (!running && isFinished()){
+      statusEl.innerHTML = '<span class="done">完了</span>';
+    } else {
+      statusEl.textContent = running ? '実行中' : '停止中';
+    }
+  }
+
+  function isFinished(){
+    if (finishMode === 'endwork'){
+      // setNow > TOTAL means we just completed last work
+      return setNow > TOTAL;
+    } else {
+      // endrest: finish after the final rest
+      // We'll mark finished when setNow > TOTAL and phase === 'work' (i.e., we advanced beyond the final rest)
+      return (setNow > TOTAL) && (phase === 'work');
+    }
+  }
+
+  function resetAll(){
+    stop(false);
+    applySettings();
+    phase = 'work';
+    setNow = 1;
+    remaining = WORK;
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    updateUI();
+  }
+
+  // ---------- Engine ----------
+  function tick(ts){
+    if (!running) return;
+    if (lastTs == null) lastTs = ts;
+    const dt = (ts - lastTs) / 1000;
+    lastTs = ts;
+
+    remaining -= dt;
+
+    if (remaining <= 0){
+      ensureAudio();
+
+      // Transition
+      if (phase === 'work'){
+        // Work finished
+        beep(880, 110);
+
+        if (finishMode === 'endwork' && setNow === TOTAL){
+          // completed last work -> finish now
+          setNow = TOTAL + 1;
+          remaining = 0;
+          stop(true);
+          startBtn.disabled = false;
+          pauseBtn.disabled = true;
+          doubleBeep();
+          updateUI();
+          return;
+        }
+
+        phase = 'rest';
+        remaining = REST;
+      } else {
+        // Rest finished
+        beep(520, 110);
+
+        phase = 'work';
+        setNow += 1;
+
+        if (finishMode === 'endrest' && setNow === TOTAL + 1){
+          // we just completed the last rest, advanced beyond TOTAL
+          remaining = 0;
+          stop(true);
+          startBtn.disabled = false;
+          pauseBtn.disabled = true;
+          doubleBeep();
+          updateUI();
+          return;
+        }
+
+        remaining = WORK;
+      }
+    }
+
+    updateUI();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function start(){
+    if (running) return;
+
+    // Apply settings only when starting (so running中に数値変えても暴れない)
+    applySettings();
+
+    // If finished, restarting should begin from scratch
+    if (isFinished()){
+      phase = 'work';
+      setNow = 1;
+      remaining = WORK;
+    } else {
+      // If user changed WORK/REST while stopped, cap remaining to new phase length
+      remaining = Math.min(remaining, phase === 'work' ? WORK : REST);
+    }
+
+    ensureAudio(); // iOS対策: ユーザー操作のタイミングで
+    running = true;
+    startBtn.disabled = true;
+    pauseBtn.disabled = false;
+    lastTs = null;
+    rafId = requestAnimationFrame(tick);
+    updateUI();
+  }
+
+  function stop(natural){
+    running = false;
+    lastTs = null;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+
+    if (!natural && soundMode !== 'off' && audioCtx){
+      beep(380, 70); // manual stop tiny cue
+    }
+  }
+
+  function pause(){
+    if (!running) return;
+    stop(false);
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    updateUI();
+  }
+
+  // ---------- Events ----------
+  startBtn.addEventListener('click', start);
+  pauseBtn.addEventListener('click', pause);
+  resetBtn.addEventListener('click', resetAll);
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space'){
+      e.preventDefault();
+      if (running) pause(); else start();
+    } else if (e.key.toLowerCase() === 'r'){
+      resetAll();
+    }
+  });
+
+  // If settings change while stopped, we reset for clarity
+  [workSecEl, restSecEl, setsEl, displayModeEl, soundModeEl, finishModeEl].forEach(el => {
+    el.addEventListener('change', () => { if (!running) resetAll(); });
+  });
+
+  // Small hint for saving on iPhone
+  saveHint.textContent = 'iPhone: 共有 → “ファイルに保存” でこのHTMLを保管して、Safariで開けます。';
+
+  resetAll();
+})();
+</script>
+</body>
+</html>
